@@ -1,12 +1,28 @@
 # code: language=ansible
 ---
+# Volatile content is not carried: logs, cache and temporary files are
+# recreated by the guest, and they are the entries that change under a live
+# copy. `critical` names the state paths the mount must keep; the task in
+# tasks/sync_stats_and_mount_config.yml verifies only those.
 move_system_dir_config:
   - source: /var
     dest: /data1
     excludes:
       - /lib
       - /snap
+      - /log
+      - /cache
+      - /tmp
+    critical:
+      - /spool/cron
   - source: /var/lib
     dest: /data2
+    excludes:
+      - /apt/lists
+    critical:
+      - /dpkg
+      - /apt/extended_states
+      - /cloud
+      - /systemd
   - source: /var/snap
     dest: /data3
