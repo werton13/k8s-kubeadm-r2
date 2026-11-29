@@ -1,5 +1,11 @@
 # code: language=ansible
 ---
+- name: "Make .rsync-filter file if needed"
+  ansible.builtin.template:
+    src: rsync-filter.j2
+    dest: "{{ item.source }}/.rsync-filter"
+  when: item.excludes is defined
+
 # The copy runs on a live guest: journald, cloud-init and apt write into the
 # source while rsync works. Comparing the two trees therefore cannot be a gate:
 # an entry created during the copy was never asked to be carried, and an entry
@@ -16,7 +22,7 @@
 - name: "Synchronize source and destination data"
   ansible.builtin.command:
     cmd: >
-      rsync -aHAX --one-file-system --stats
+      rsync -aHAX --one-file-system --stats --ignore-missing-args
       {% if item.excludes is defined %}{% for excl in item.excludes %}--exclude='{{ excl }}' {% endfor %}{% endif %}
       {{ item.source }}/ {{ item.dest }}/
   register: sync_result
@@ -54,3 +60,28 @@
 - name: "Copy result"
   ansible.builtin.debug:
     msg: "{{ sync_result.stdout_lines | default([]) | select('match', '^(Number of|Total file size|Total transferred file size|sent )') | list }}"
+
+- name: "Collect ansible facts"
+  ansible.builtin.setup:
+
+- name: "Get current destination mount info"
+  ansible.builtin.set_fact:
+    current_mount_info: "{{ ansible_facts['mounts'] | selectattr('mount', '==', item.dest) | list }}"
+
+- name: "Comment out specific /var and /var/lib mount lines in fstab"
+  replace:
+    path: /etc/fstab  # Укажите путь к вашему файлу
+    regexp: '^(/dev/disk/by-id/dm-uuid-LVM-[^\s]+\s+(/var|/var/lib)\s+ext4\s+defaults\s+0\s+1)$'
+    replace: '# \1'
+
+- name: "Remove current destination mount from /etc/fstab"
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    state: absent
+    regexp: "{{ item.dest }}"
+
+- name: "Make the new mount point for the system directory"
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    state: present
+    line: "UUID={{ current_mount_info[0].uuid }} {{ item.source }} {{ current_mount_info[0].fstype }} defaults 0 2"
