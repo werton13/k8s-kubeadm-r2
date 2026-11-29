@@ -27,6 +27,10 @@
       {{ item.source }}/ {{ item.dest }}/
   register: sync_result
   become: true
+  # rsync 24 means "some files vanished before they could be transferred" -
+  # exactly the live-tree churn no exclusion can remove. A vanished file needs
+  # no copy; anything else (23 partial, 11 file I/O, ...) is a real failure.
+  failed_when: sync_result.rc not in [0, 24]
 
 - name: "Ensure excluded mountpoint directories exist on destination"
   ansible.builtin.file:
