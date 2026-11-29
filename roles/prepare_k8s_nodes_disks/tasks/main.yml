@@ -51,3 +51,28 @@
           - /systemd
 
 
+# The guest user-data provisions vcd-grow-disks.service but deliberately does not
+# start it: the copy above runs while /var is still on the root filesystem, and
+# growing a logical volume under it then would be growth of the wrong thing. Now
+# that the guest has rebooted with /var on data1, the script can grow the root
+# and every LVM-backed filesystem into the space the disks have, and the unit is
+# enabled so a controller resize (power off, grow the vDisk, power on) grows the
+# guest on the next boot too.
+- name: "STAGE_[ 1.5 of 18 ] --- grow the filesystems into the space the disks have"
+  block:
+    - name: "Check for the grow script the guest user-data provisions"
+      ansible.builtin.stat:
+        path: /usr/local/sbin/vcd-grow-disks.sh
+      register: grow_disks_script
+
+    - name: "Grow the root and the data filesystems once, after the move"
+      ansible.builtin.command:
+        cmd: /usr/local/sbin/vcd-grow-disks.sh
+      when: grow_disks_script.stat.exists
+      changed_when: false
+
+    - name: "Enable the grow unit for later boots"
+      ansible.builtin.systemd:
+        name: vcd-grow-disks.service
+        enabled: true
+      when: grow_disks_script.stat.exists
