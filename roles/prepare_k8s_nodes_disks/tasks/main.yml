@@ -28,11 +28,26 @@
     name: ../roles/move_system_dir
   vars:
       move_system_dir_config:
+      # Volatile content stays behind: logs, cache and temporary files are
+      # recreated by the guest, and they are exactly the entries that change
+      # under a live copy. The state paths are what the mount must keep.
       - source: /var
         dest: /data1
         excludes:
           - /lib
+          - /log
+          - /cache
+          - /tmp
+        critical:
+          - /spool/cron
       - source: /var/lib
         dest: /data2
+        excludes:
+          - /apt/lists
+        critical:
+          - /dpkg
+          - /apt/extended_states
+          - /cloud
+          - /systemd
 
 
