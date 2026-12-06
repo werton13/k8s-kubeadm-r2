@@ -14,6 +14,17 @@ spec:
   provider: vcd
   bootstrap:
     osUser: {{ os_admin_username | to_json }}
+{% if node_controller_pool_os_user_uid | int > 0 %}
+    # The Terraform cloud-init declares the same ids; a worker built by either
+    # path must carry the same account.
+    osUserUid: {{ node_controller_pool_os_user_uid | int }}
+{% endif %}
+{% if node_controller_pool_os_user_gid | int > 0 %}
+    osUserGid: {{ node_controller_pool_os_user_gid | int }}
+{% endif %}
+{% if node_controller_pool_os_user_gecos %}
+    osUserGecos: {{ node_controller_pool_os_user_gecos | to_json }}
+{% endif %}
     osPasswordHash: {{ node_controller_pool_os_password_hash | to_json }}
     sshAuthorizedKey: {{ node_controller_pool_ssh_authorized_key | to_json }}
 {% set ssh_sources = node_controller_pool_ssh_allowed_sources | default(none) %}

@@ -1,13 +1,20 @@
 ---
 # tasks file for wait_nodes
+#
+# Wait for a real login, not just an open port. sshd starts from the image
+# before cloud-init has written the account password and the sshd AllowUsers
+# line (that line lives in runcmd, the last cloud-init stage), so a TCP check on
+# 22 passes while authentication is still refused - Ansible then marks the host
+# unreachable and skips it for the rest of the run. wait_for_connection retries
+# the actual SSH handshake, so the wait ends only when the node accepts the
+# cluster login.
 
-- name: " Waiting till all master and worker nodes be available via SSH, check each 5 sec"
-  wait_for:
-    host: "{{ item }}"
-    port: 22
+- name: "Waiting till all master and worker nodes accept the cluster login, check each 5 sec"
+  ansible.builtin.wait_for_connection:
+    timeout: 1200
+    delay: 5
     sleep: 5
-    delay: 1
-    timeout: 600
+  delegate_to: "{{ item }}"
   loop: "{{ nodes }}" #"{{ groups.masters + groups.workers }}"
-  connection: local
-
+  loop_control:
+    label: "{{ item }}"
