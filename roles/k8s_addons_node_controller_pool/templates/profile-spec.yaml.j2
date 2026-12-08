@@ -1,0 +1,61 @@
+{# The complete OS/runtime declaration a worker is built from. The pool no
+   longer carries it inline: it references this immutable object, so every pool
+   that uses it produces the same worker and one edit is one coordinated change.
+   The values are the vCD baseline's own: the same versions, apt mirror,
+   sandbox and sysctls the Ansible path writes into the Terraform-built nodes. #}
+osUser: {{ os_admin_username | to_json }}
+{% if node_controller_pool_os_user_uid | int > 0 %}
+# The Terraform cloud-init declares the same ids; a worker built by either path
+# must carry the same account, not one whose uid depends on creation order.
+osUserUid: {{ node_controller_pool_os_user_uid | int }}
+{% endif %}
+{% if node_controller_pool_os_user_gid | int > 0 %}
+osUserGid: {{ node_controller_pool_os_user_gid | int }}
+{% endif %}
+{% if node_controller_pool_os_user_gecos %}
+osUserGecos: {{ node_controller_pool_os_user_gecos | to_json }}
+{% endif %}
+osPasswordHash: {{ node_controller_pool_os_password_hash | to_json }}
+sshAuthorizedKey: {{ node_controller_pool_ssh_authorized_key | to_json }}
+{% set ssh_sources = node_controller_pool_ssh_allowed_sources | default([]) %}
+{% if ssh_sources %}
+sshAllowedSources: {{ ssh_sources | to_json }}
+{% endif %}
+nicName: {{ os_nic1_name | to_json }}
+{% set dns = [env_dns1 | default(''), env_dns2 | default(''), env_dns3 | default('')] | select | list %}
+{% if dns %}
+dns:
+{% for server in dns %}
+  - {{ server | to_json }}
+{% endfor %}
+{% endif %}
+{% set ntp = node_controller_pool_ntp_servers | default([]) %}
+{% if ntp %}
+ntpServers: {{ ntp | to_json }}
+{% endif %}
+# The Terraform-built nodes run this exact version; the controller must install
+# the same one, not whatever patch the image carries.
+k8sVersion: {{ k8s_ver | to_json }}
+k8sMinorRepo: {{ ('v' ~ (k8s_version | replace('v', '') | replace('_', '.'))) | to_json }}
+containerd:
+  version: {{ k8s_containerd | to_json }}
+  # The same pause image the vCD containerd config writes.
+  sandboxImage: "k8s.gcr.io/pause:3.5"
+{% set mirror = containerd_mirror | default('') %}
+{% if mirror | length > 0 %}
+  insecureSkipVerify: true
+  mirrors:
+    "{{ mirror }}": {{ [('http://' ~ mirror)] | to_json }}
+    "docker.io": {{ [('http://' ~ mirror)] | to_json }}
+    "gcr.io": {{ [('http://' ~ mirror)] | to_json }}
+    "mirror.gcr.io": {{ [('http://' ~ mirror)] | to_json }}
+    "quay.io": {{ [('http://' ~ mirror)] | to_json }}
+    "ghcr.io": {{ [('http://' ~ mirror)] | to_json }}
+    "k8s.gcr.io": {{ [('http://' ~ mirror)] | to_json }}
+    "registry.k8s.io": {{ [('http://' ~ mirror)] | to_json }}
+{% endif %}
+apt:
+  # The mirror the Terraform/Ansible baseline points apt at.
+  mirror: {{ node_controller_bootstrap_apt_mirror | default('') | to_json }}
+sysctls: {{ node_controller_bootstrap_sysctls | default({}) | to_json }}
+kernelModules: {{ node_controller_bootstrap_kernel_modules | default([]) | to_json }}

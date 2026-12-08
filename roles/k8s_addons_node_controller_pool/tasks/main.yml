@@ -11,6 +11,42 @@
     - node_controller_enabled | default(false) | bool
     - node_controller_create_pool | default(true) | bool
   block:
+    - name: "Render the worker OS profile spec"
+      ansible.builtin.set_fact:
+        node_controller_profile_spec: "{{ lookup('ansible.builtin.template', 'profile-spec.yaml.j2') | from_yaml }}"
+
+    - name: "Name the profile after its versions and content"
+      ansible.builtin.set_fact:
+        node_controller_profile_name: >-
+          {{ (k8s_cluster_name | lower) }}-os-k{{ k8s_ver.split('-')[0] | replace('.', '') }}-c{{ k8s_containerd.split('-')[0] | replace('.', '') }}-{{ (node_controller_profile_spec | to_nice_json | hash('sha1'))[:8] }}
+
+    - name: "Summarise the profile for humans"
+      ansible.builtin.set_fact:
+        node_controller_profile_summary: >-
+          k8s {{ node_controller_profile_spec.k8sVersion }} ·
+          containerd {{ node_controller_profile_spec.containerd.version }} ·
+          pause {{ node_controller_profile_spec.containerd.sandboxImage }} ·
+          apt {{ node_controller_profile_spec.apt.mirror }} ·
+          mirrors {{ node_controller_profile_spec.containerd.mirrors | default({}) | length }} ·
+          sysctls {{ node_controller_profile_spec.sysctls | default({}) | length }} ·
+          modules {{ node_controller_profile_spec.kernelModules | default([]) | length }}
+
+    - name: "Write the K8sWorkerProfile object"
+      ansible.builtin.copy:
+        content: >-
+          {{ {'apiVersion': 'k8s-nodescale.github.io/v1alpha1', 'kind': 'K8sWorkerProfile',
+              'metadata': {'name': node_controller_profile_name,
+                           'annotations': {'k8s-nodescale.github.io/profile-summary': node_controller_profile_summary}},
+              'spec': node_controller_profile_spec} | to_nice_yaml(indent=2) }}
+        dest: /tmp/nodescale-profile.yaml
+        mode: "0600"
+
+    - name: "Create or confirm the K8sWorkerProfile"
+      kubernetes.core.k8s:
+        kubeconfig: /etc/kubernetes/admin.conf
+        state: present
+        src: /tmp/nodescale-profile.yaml
+
     - name: "Read the current K8sWorkerPool (if any)"
       kubernetes.core.k8s_info:
         kubeconfig: /etc/kubernetes/admin.conf

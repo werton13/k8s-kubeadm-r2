@@ -12,58 +12,9 @@ spec:
   namePrefix: {{ k8s_cluster_name | to_json }}
   # vCloud Director is the platform this bootstrap built the cluster on.
   provider: vcd
-  bootstrap:
-    osUser: {{ os_admin_username | to_json }}
-{% if node_controller_pool_os_user_uid | int > 0 %}
-    # The Terraform cloud-init declares the same ids; a worker built by either
-    # path must carry the same account.
-    osUserUid: {{ node_controller_pool_os_user_uid | int }}
-{% endif %}
-{% if node_controller_pool_os_user_gid | int > 0 %}
-    osUserGid: {{ node_controller_pool_os_user_gid | int }}
-{% endif %}
-{% if node_controller_pool_os_user_gecos %}
-    osUserGecos: {{ node_controller_pool_os_user_gecos | to_json }}
-{% endif %}
-    osPasswordHash: {{ node_controller_pool_os_password_hash | to_json }}
-    sshAuthorizedKey: {{ node_controller_pool_ssh_authorized_key | to_json }}
-{% set ssh_sources = node_controller_pool_ssh_allowed_sources | default(none) %}
-{% if ssh_sources %}
-    # The same sshd AllowUsers list the Terraform baseline writes into every
-    # node, so a worker the controller creates admits the operator's networks.
-    sshAllowedSources: {{ ssh_sources | to_json }}
-{% endif %}
-    nicName: {{ os_nic1_name | to_json }}
-    dns:
-{% for dns_server in [env_dns1 | default(''), env_dns2 | default(''), env_dns3 | default('')] | select | list %}
-      - {{ dns_server | to_json }}
-{% endfor %}
-{% set ntp = node_controller_pool_ntp_servers | default([]) %}
-{% if ntp %}
-    # The cluster's own time sources, so a worker created later keeps the same
-    # clock as the nodes Terraform built.
-    ntpServers: {{ ntp | to_json }}
-{% endif %}
-    k8sVersion: {{ k8s_ver | to_json }}
-    k8sMinorRepo: {{ ('v' ~ (k8s_version | replace('v', '') | replace('_', '.'))) | to_json }}
-{% set apt_mirror = node_controller_bootstrap_apt_mirror | default('') %}
-{% if apt_mirror | length > 0 %}
-    # The mirror the Terraform/Ansible baseline points apt at.
-    apt:
-      mirror: {{ apt_mirror | to_json }}
-{% endif %}
-    # The vCD Ansible baseline writes pause 3.5 into every node's containerd
-    # config; the same sandbox here keeps a worker created later identical.
-    containerd:
-      sandboxImage: {{ node_controller_bootstrap_containerd_sandbox_image | default('k8s.gcr.io/pause:3.5', true) | to_json }}
-{% set sysctls = node_controller_bootstrap_sysctls | default({}) %}
-{% if sysctls %}
-    sysctls: {{ sysctls | to_json }}
-{% endif %}
-{% set modules = node_controller_bootstrap_kernel_modules | default([]) %}
-{% if modules %}
-    kernelModules: {{ modules | to_json }}
-{% endif %}
+  # The OS/runtime declaration is a cluster-scoped K8sWorkerProfile created by
+  # this role; the pool references it so every worker is built from one bundle.
+  profileRef: {{ node_controller_profile_name | to_json }}
   flavor:
     cpus: {{ node_controller_pool_worker_cpu | int }}
     memoryMB: {{ node_controller_pool_worker_ram | int }}
