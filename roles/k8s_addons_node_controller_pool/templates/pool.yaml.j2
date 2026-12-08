@@ -46,6 +46,24 @@ spec:
 {% endif %}
     k8sVersion: {{ k8s_ver | to_json }}
     k8sMinorRepo: {{ ('v' ~ (k8s_version | replace('v', '') | replace('_', '.'))) | to_json }}
+{% set apt_mirror = node_controller_bootstrap_apt_mirror | default('') %}
+{% if apt_mirror | length > 0 %}
+    # The mirror the Terraform/Ansible baseline points apt at.
+    apt:
+      mirror: {{ apt_mirror | to_json }}
+{% endif %}
+    # The vCD Ansible baseline writes pause 3.5 into every node's containerd
+    # config; the same sandbox here keeps a worker created later identical.
+    containerd:
+      sandboxImage: {{ node_controller_bootstrap_containerd_sandbox_image | default('k8s.gcr.io/pause:3.5', true) | to_json }}
+{% set sysctls = node_controller_bootstrap_sysctls | default({}) %}
+{% if sysctls %}
+    sysctls: {{ sysctls | to_json }}
+{% endif %}
+{% set modules = node_controller_bootstrap_kernel_modules | default([]) %}
+{% if modules %}
+    kernelModules: {{ modules | to_json }}
+{% endif %}
   flavor:
     cpus: {{ node_controller_pool_worker_cpu | int }}
     memoryMB: {{ node_controller_pool_worker_ram | int }}

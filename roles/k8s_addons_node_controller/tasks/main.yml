@@ -248,6 +248,27 @@
           loop_control:
             label: "{{ item.path | basename }}"
 
+        # The chart creates the management-page Ingress, so the API server
+        # calls the ingress-nginx admission webhook while the release is
+        # applied. A controller pod that is not Ready yet has no endpoint in
+        # the admission Service, the webhook call is refused and --atomic
+        # rolls the release back. Wait for the controller to be available.
+        - name: "Wait until the ingress-nginx controller deployment is available"
+          kubernetes.core.k8s_info:
+            kubeconfig: /etc/kubernetes/admin.conf
+            api_version: apps/v1
+            kind: Deployment
+            namespace: ingress-nginx
+            name: ingress-nginx-controller
+          register: ingress_controller_available
+          until: >-
+            ingress_controller_available.resources | length > 0 and
+            (ingress_controller_available.resources[0].status.availableReplicas | default(0) | int) > 0
+          retries: 15
+          delay: 10
+          when: node_controller_ui_ingress_enabled | default(false) | bool
+          tags: wait_ingress
+
         - name: "Install or upgrade vcd-k8s-node-controller"
           kubernetes.core.helm:
             name: "{{ node_controller_release_name }}"
