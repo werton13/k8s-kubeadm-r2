@@ -11,9 +11,23 @@
     - node_controller_enabled | default(false) | bool
     - node_controller_create_pool | default(true) | bool
   block:
+    # Render through the template module, not lookup('template'): the role is
+    # included with include_role in the vCD play, and the lookup does not see
+    # the role defaults (node_controller_pool_os_user_uid was undefined there).
     - name: "Render the worker OS profile spec"
+      ansible.builtin.template:
+        src: profile-spec.yaml.j2
+        dest: /tmp/nodescale-profile-spec.yaml
+        mode: "0600"
+
+    - name: "Read the rendered profile spec"
+      ansible.builtin.slurp:
+        src: /tmp/nodescale-profile-spec.yaml
+      register: node_controller_profile_raw
+
+    - name: "Parse the profile spec"
       ansible.builtin.set_fact:
-        node_controller_profile_spec: "{{ lookup('ansible.builtin.template', 'profile-spec.yaml.j2') | from_yaml }}"
+        node_controller_profile_spec: "{{ node_controller_profile_raw.content | b64decode | from_yaml }}"
 
     - name: "Name the profile after its versions and content"
       ansible.builtin.set_fact:
