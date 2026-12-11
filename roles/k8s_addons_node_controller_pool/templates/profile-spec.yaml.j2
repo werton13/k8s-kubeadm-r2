@@ -39,8 +39,9 @@ k8sVersion: {{ k8s_ver | to_json }}
 k8sMinorRepo: {{ ('v' ~ (k8s_version | replace('v', '') | replace('_', '.'))) | to_json }}
 containerd:
   version: {{ k8s_containerd | to_json }}
-  # The same pause image the vCD containerd config writes.
-  sandboxImage: "k8s.gcr.io/pause:3.5"
+  # The release matrix's sandbox image: the same value the containerd template
+  # writes into the Terraform-built nodes, so both paths run one sandbox.
+  sandboxImage: {{ k8s_containerd_sandbox_image | to_json }}
 {% set mirror = containerd_mirror | default('') %}
 {% if mirror | length > 0 %}
   insecureSkipVerify: true
