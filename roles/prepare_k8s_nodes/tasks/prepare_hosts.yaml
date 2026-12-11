@@ -93,6 +93,7 @@
         content: |
           [Resolve]
           DNS={{ env_dns1 }} {{ env_dns2 | default('') }} {{ env_dns3 | default('') }}
+          Domains=~.
         mode: '0644'
 
     - name: "apply netplan after changing DNS configuration"
