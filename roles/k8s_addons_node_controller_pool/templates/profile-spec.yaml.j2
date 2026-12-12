@@ -37,6 +37,10 @@ ntpServers: {{ ntp | to_json }}
 # the same one, not whatever patch the image carries.
 k8sVersion: {{ k8s_ver | to_json }}
 k8sMinorRepo: {{ ('v' ~ (k8s_version | replace('v', '') | replace('_', '.'))) | to_json }}
+{# crictl comes from the cri-tools package; the Terraform baseline installs the
+   release matrix's version, so a worker must install the same one instead of
+   being the only node in the cluster without the binary. #}
+criToolsVersion: {{ k8s_cri_tools | to_json }}
 containerd:
   version: {{ k8s_containerd | to_json }}
   # The release matrix's sandbox image: the same value the containerd template
